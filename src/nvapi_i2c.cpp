@@ -9,7 +9,6 @@
 namespace nv {
 namespace {
 
-// nvapi_QueryInterface ids; these are what the NVAPI SDK's static lib resolves.
 constexpr uint32_t kIdInitialize = 0x0150E828;
 constexpr uint32_t kIdEnumPhysicalGpus = 0xE5AC921F;
 constexpr uint32_t kIdGetPciIdentifiers = 0x2DDFB66E;
@@ -19,18 +18,17 @@ constexpr uint32_t kIdI2CReadEx = 0x4D7B0709;
 constexpr int kMaxPhysicalGpus = 64;
 constexpr uint8_t kRgbI2cPort = 1;
 
-// NV_I2C_INFO_V3 from nvapi.h.
 struct I2CInfoV3 {
     uint32_t version;
     uint32_t displayMask;
     uint8_t isDdcPort;
-    uint8_t i2cDevAddress;  // 8-bit form: addr7 << 1
+    uint8_t i2cDevAddress;
     uint8_t* regAddress;
     uint32_t regAddrSize;
     uint8_t* data;
     uint32_t size;
-    uint32_t i2cSpeed;     // deprecated field; 0xFFFF defers to i2cSpeedKhz
-    uint32_t i2cSpeedKhz;  // 0 = driver default
+    uint32_t i2cSpeed;
+    uint32_t i2cSpeedKhz;
     uint8_t portId;
     uint32_t isPortIdSet;
 };
@@ -43,7 +41,7 @@ using EnumPhysicalGpusFn = int(__cdecl*)(GpuHandle*, uint32_t*);
 using GetPciIdentifiersFn = int(__cdecl*)(GpuHandle, uint32_t*, uint32_t*, uint32_t*, uint32_t*);
 using I2CExFn = int(__cdecl*)(GpuHandle, I2CInfoV3*, uint32_t*);
 
-}  // namespace
+}
 
 bool Api::Load() {
     if (Loaded()) return true;
@@ -95,7 +93,6 @@ bool Api::Read(GpuHandle gpu, uint8_t addr7, uint8_t reg, uint8_t* buf, uint32_t
 }
 
 bool Api::Write(GpuHandle gpu, uint8_t addr7, uint8_t reg, const uint8_t* buf, uint32_t len) const {
-    // NvAPI takes a non-const pointer but does not modify the buffer on writes.
     return Transfer(true, gpu, addr7, reg, const_cast<uint8_t*>(buf), len);
 }
 
@@ -120,4 +117,4 @@ bool Api::Transfer(bool write, GpuHandle gpu, uint8_t addr7, uint8_t reg, uint8_
     return lastStatus_ == 0;
 }
 
-}  // namespace nv
+}

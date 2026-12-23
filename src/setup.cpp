@@ -1,11 +1,3 @@
-// icue-evga-sync-setup.exe: a single-file, per-user installer. The daemon, the
-// console tool and Corsair's SDK DLL ride along as RCDATA resources; they are
-// unpacked to a temp folder and handed to the same Install() that
-// `icue-evga-syncctl --install` runs. No admin rights, no MSI.
-//
-//   icue-evga-sync-setup.exe          ask, install, report
-//   icue-evga-sync-setup.exe --quiet  install without dialogs (exit code says how it went)
-
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -24,7 +16,7 @@ namespace {
 const wchar_t kTitle[] = L"icue-evga-sync setup";
 
 bool Unpack(int resourceId, const std::wstring& path) {
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(resourceId), MAKEINTRESOURCEW(10));  // RT_RCDATA
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(resourceId), MAKEINTRESOURCEW(10));
     HGLOBAL data = res ? LoadResource(nullptr, res) : nullptr;
     const void* bytes = data ? LockResource(data) : nullptr;
     DWORD size = res ? SizeofResource(nullptr, res) : 0;
@@ -35,7 +27,7 @@ bool Unpack(int resourceId, const std::wstring& path) {
     return fclose(f) == 0 && ok;
 }
 
-}  // namespace
+}
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
@@ -54,7 +46,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     std::string report;
     LogSetSink(&report);
-    // A --quiet run has no dialog, so the outcome also goes to a file.
     wchar_t appData[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", appData, MAX_PATH);
     if (n > 0 && n < MAX_PATH) {

@@ -25,12 +25,11 @@ int64_t QpcFrequency() {
     return freq;
 }
 
-// Sub-millisecond sleeps without spinning or raising the global timer resolution.
 void SleepUs(int64_t us) {
     static HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                                  TIMER_ALL_ACCESS);
     LARGE_INTEGER due;
-    due.QuadPart = -us * 10;  // relative, 100 ns units
+    due.QuadPart = -us * 10;
     if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
         WaitForSingleObject(timer, INFINITE);
     } else {
@@ -38,7 +37,7 @@ void SleepUs(int64_t us) {
     }
 }
 
-}  // namespace
+}
 
 bool Card::Find(const nv::Api& api, Card& out, std::string& why) {
     auto gpus = api.EnumerateGpus();

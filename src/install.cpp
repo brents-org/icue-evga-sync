@@ -21,7 +21,6 @@ namespace {
 const wchar_t kTaskName[] = L"icue-evga-sync";
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\icue-evga-sync";
 
-// Empty when %LOCALAPPDATA% is unset or longer than MAX_PATH; callers refuse to run.
 std::wstring InstallDir() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
@@ -72,10 +71,6 @@ int RunSchtasks(const std::wstring& args) {
 }
 
 bool WriteTaskXml(const std::wstring& path, const std::wstring& user, const std::wstring& exe) {
-    // Logon trigger, interactive token, least privilege, no 72h execution cap.
-    // The second trigger is User32 event 1073, "restart/shutdown failed". An aborted
-    // shutdown can still deliver WM_ENDSESSION(TRUE) and kill the daemon while the
-    // session lives on, and the logon trigger would not bring it back.
     std::wstring xml =
         L"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
         L"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
@@ -120,7 +115,6 @@ DWORD InstalledSizeKb(const std::wstring& dir) {
     return DWORD(total / 1024);
 }
 
-// HKCU, so it shows under Settings > Apps for this user without elevation.
 bool RegisterUninstallEntry(const std::wstring& dir) {
     HKEY key;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) !=
@@ -149,7 +143,6 @@ bool RegisterUninstallEntry(const std::wstring& dir) {
 }
 
 bool DeleteWithRetry(const std::wstring& path) {
-    // The process that launched this uninstall may still be exiting from here.
     for (int i = 0; i < 50; ++i) {
         if (DeleteFileW(path.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND) return true;
         Sleep(100);
@@ -157,9 +150,6 @@ bool DeleteWithRetry(const std::wstring& path) {
     return false;
 }
 
-// The daemon releases its instance mutex just before it exits, so StopRunning()
-// can return while its image is still mapped and the overwrite fails with
-// ERROR_SHARING_VIOLATION (seen upgrading a daemon that had run for hours).
 bool CopyWithRetry(const std::wstring& from, const std::wstring& to) {
     for (int i = 0; i < 50; ++i) {
         if (CopyFileW(from.c_str(), to.c_str(), FALSE)) return true;
@@ -182,7 +172,7 @@ std::wstring UninstallCopyPath() {
     return std::wstring(tmp) + L"icue-evga-sync-uninstall.exe";
 }
 
-}  // namespace
+}
 
 std::wstring ExeDir() {
     std::wstring path = ModulePath();
@@ -191,7 +181,7 @@ std::wstring ExeDir() {
 
 bool StopRunning(unsigned timeoutMs) {
     HANDLE stop = OpenEventW(EVENT_MODIFY_STATE, FALSE, kStopEventName);
-    if (!stop) return true;  // nothing running
+    if (!stop) return true;
     SetEvent(stop);
     CloseHandle(stop);
     for (unsigned waited = 0; waited < timeoutMs; waited += 100) {
@@ -221,8 +211,6 @@ int Install(const std::wstring& sourceDir) {
         Log("The running icue-evga-sync did not stop within 5 seconds.");
         return 1;
     }
-    // Past this point a failed install must not leave the card unsynced: put
-    // back whatever was running (the task still points at the same exe).
     auto fail = [&]() {
         if (wasRunning && RunSchtasks(std::wstring(L"/Run /TN ") + kTaskName) == 0)
             Log("The previously installed version was restarted.");
@@ -268,8 +256,6 @@ int Uninstall() {
         return 1;
     }
     if (_wcsicmp(ExeDir().c_str(), dst.c_str()) == 0) {
-        // Windows will not delete a running image, so hand off to a temp copy
-        // (Apps & features runs the installed exe) and let it finish the job.
         std::wstring copy = UninstallCopyPath();
         std::wstring args = GetCommandLineW();
         bool quiet = args.find(L"--quiet") != std::wstring::npos;
@@ -292,7 +278,6 @@ int Uninstall() {
 void CleanUpUninstallCopy() {
     std::wstring copy = UninstallCopyPath();
     if (_wcsicmp(ModulePath().c_str(), copy.c_str()) != 0) return;
-    // The copy is a running image too, so a detached cmd deletes it once we exit.
     wchar_t sys[MAX_PATH];
     GetSystemDirectoryW(sys, MAX_PATH);
     RunHidden(std::wstring(sys) + L"\\cmd.exe", L"/d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + copy + L"\"", 0);

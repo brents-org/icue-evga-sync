@@ -26,7 +26,7 @@ std::string Fail(const char* what, CorsairError e) {
     return std::string(what) + ": " + ErrorName(e);
 }
 
-}  // namespace
+}
 
 Source::~Source() {
     Disconnect();
@@ -65,8 +65,6 @@ void Source::OnState(void* ctx, const CorsairSessionStateChanged* e) {
 }
 
 void Source::Pump() {
-    // Subscribing is only valid once connected and must be redone after every
-    // reconnect; it is done here rather than from the SDK's callback thread.
     if (Connected() && needSubscribe_.exchange(false)) {
         CorsairUnsubscribeFromEvents();
         CorsairSubscribeForEvents(&Source::OnEvent, this);
@@ -165,4 +163,4 @@ const char* ErrorName(int error) {
     }
 }
 
-}  // namespace icue
+}

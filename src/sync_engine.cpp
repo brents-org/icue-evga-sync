@@ -16,24 +16,15 @@ namespace {
 constexpr unsigned kDisconnectedPollMs = 500;
 constexpr unsigned kUnboundRetryMs = 5000;
 constexpr unsigned kConfigCheckMs = 1000;
-// A gap this long between ticks means the machine slept and the card was
-// probably power-cycled without us getting WM_POWERBROADCAST.
 constexpr uint64_t kResumeGapMs = 10000;
 constexpr int kMaxWriteFailures = 10;
 constexpr int kRestoreAttempts = 3;
-// Unchanged colors are not re-sent, so a write the MCU dropped would stick
-// until the color next changes; a periodic full refresh bounds that.
 constexpr uint64_t kRefreshMs = 2000;
-// Each I2C write costs ~1 ms of CPU inside the NVIDIA driver (it polls the
-// bus), so changes no one can see are not worth sending; the refresh above
-// still lands the exact color within kRefreshMs.
 constexpr int kDeadband = 2;
 
 bool Close(const evga::Rgb& a, const evga::Rgb& b) {
     return std::abs(a.r - b.r) <= kDeadband && std::abs(a.g - b.g) <= kDeadband && std::abs(a.b - b.b) <= kDeadband;
 }
-// Matches OpenRGB's EVGA v3 direct mode, which drives per-zone colors with
-// the zone-sync flag set.
 constexpr bool kZoneSync = true;
 
 uint64_t NowMs() {
@@ -59,7 +50,7 @@ std::string DescribeLeds(const std::vector<int>& leds) {
     return out;
 }
 
-}  // namespace
+}
 
 SyncEngine::SyncEngine(const Card& card, icue::Source& source, std::wstring configPath)
     : card_(card), source_(source), configPath_(std::move(configPath)) {}
@@ -93,7 +84,7 @@ void SyncEngine::ReloadConfigIfChanged(bool force) {
 
 void SyncEngine::OnResume() {
     Log("resume detected; re-initialising the card");
-    owned_ = false;  // next tick re-sends unlock + modes
+    owned_ = false;
     std::fill(std::begin(lastValid_), std::end(lastValid_), false);
 }
 
@@ -103,8 +94,6 @@ void SyncEngine::DesiredModes(uint8_t (&modes)[evga::kZoneCount]) const {
 }
 
 void SyncEngine::Resolve() {
-    // The timed retry keeps the LED ids of devices it already bound; an event
-    // (config, topology, reconnect) or a failed sample fetches them afresh.
     std::vector<DeviceSlot> known;
     if (!needResolve_ && !refetchLeds_) known.swap(slots_);
     needResolve_ = false;
@@ -113,8 +102,6 @@ void SyncEngine::Resolve() {
     slots_.clear();
     for (auto& zb : zones_) zb = ZoneBinding{};
 
-    // Resolve re-runs on every device event and, while a zone is unbound,
-    // every few seconds; only report when the outcome changes.
     std::vector<std::string> report;
     auto note = [&report](const char* fmt, auto... args) {
         char buf[256];
@@ -145,7 +132,6 @@ void SyncEngine::Resolve() {
         if (deviceOf[z] < 0) continue;
         const auto& dev = devices[size_t(deviceOf[z])];
 
-        // "auto" segments are split among the zones that share this device.
         int ordinal = 0, total = 0;
         for (int o = 0; o < evga::kZoneCount; ++o) {
             if (deviceOf[o] != deviceOf[z]) continue;
@@ -191,7 +177,6 @@ void SyncEngine::Resolve() {
     }
     nextResolveMs_ = NowMs() + kUnboundRetryMs;
 
-    // Bindings changed: zones that gained or lost a source need new modes.
     if (owned_) {
         uint8_t modes[evga::kZoneCount];
         DesiredModes(modes);
@@ -221,7 +206,6 @@ void SyncEngine::Release(const char* why) {
         Log("%s; leaving the last colors on the card (restore=0)", why);
         return;
     }
-    // A one-shot hand-back, so read it back rather than trust the write status.
     bool ok = false;
     for (int attempt = 0; attempt < kRestoreAttempts && !ok; ++attempt) {
         for (int z = 0; z < evga::kZoneCount; ++z)
@@ -250,8 +234,6 @@ bool SyncEngine::PushFrame() {
         if (!source_.Sample(slot.id, slot.ledIds, slot.colors, err)) {
             if (err != lastSampleError_) Log("%s: %s", slot.model.c_str(), err.c_str());
             lastSampleError_ = err;
-            // An unplug also raises a topology event, which resolves at once;
-            // anything else retries on the unbound clock, not every frame.
             retryResolve_ = true;
             refetchLeds_ = true;
             return false;

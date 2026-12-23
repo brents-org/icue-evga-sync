@@ -10,7 +10,7 @@ const SupportedCard kSupportedCards[] = {
 #include "supported_cards.inc"
 };
 
-}  // namespace
+}
 
 const char* const kZoneNames[kZoneCount] = {
     "Front Logo",
@@ -24,7 +24,6 @@ std::array<uint8_t, 5> UnlockPacket() {
 }
 
 std::array<uint8_t, 10> ModePacket(const uint8_t (&modes)[kZoneCount], bool sync) {
-    // [len, mode z1..z4, led count z1..z4 (kKeep), zone sync]
     std::array<uint8_t, 10> pkt;
     pkt.fill(kKeep);
     pkt[0] = uint8_t(pkt.size() - 1);
@@ -68,4 +67,4 @@ const SupportedCard* FindSupportedCard(uint16_t vendor, uint16_t device, uint16_
     return nullptr;
 }
 
-}  // namespace evga
+}

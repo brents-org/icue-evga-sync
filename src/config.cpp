@@ -66,7 +66,7 @@ int ParseEnabled(std::string s) {
     return -1;
 }
 
-}  // namespace
+}
 
 std::wstring DataDir() {
     wchar_t buf[MAX_PATH];

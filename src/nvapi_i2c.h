@@ -15,8 +15,6 @@ struct Gpu {
     uint16_t subDevice = 0;
 };
 
-// Minimal NvAPI binding: resolves the few I2C entry points from the driver's
-// nvapi64.dll through nvapi_QueryInterface, so no NVAPI SDK is needed.
 class Api {
 public:
     bool Load();
@@ -24,7 +22,6 @@ public:
 
     std::vector<Gpu> EnumerateGpus() const;
 
-    // Register-addressed transfers on GPU I2C port 1, where board RGB MCUs live.
     bool Read(GpuHandle gpu, uint8_t addr7, uint8_t reg, uint8_t* buf, uint32_t len) const;
     bool Write(GpuHandle gpu, uint8_t addr7, uint8_t reg, const uint8_t* buf, uint32_t len) const;
 
@@ -40,4 +37,4 @@ private:
     mutable int lastStatus_ = 0;
 };
 
-}  // namespace nv
+}

@@ -19,7 +19,7 @@ bool g_console = false;
 std::string* g_sink = nullptr;
 std::mutex g_mutex;
 
-}  // namespace
+}
 
 void LogInit(const std::wstring& path, bool console) {
     g_console = console;

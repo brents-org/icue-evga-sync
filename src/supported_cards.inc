@@ -1,5 +1,3 @@
-// Generated from OpenRGB Controllers/EVGAAmpereGPUController/EVGAAmpereGPUControllerDetect.cpp
-// (NVIDIA 0x10DE / EVGA 0x3842 boards whose RGB MCU is the v3 controller at I2C 0x2D).
 {0x2486, 0x3665, "EVGA GeForce RTX 3060 Ti FTW3 Gaming"},
 {0x2486, 0x3667, "EVGA GeForce RTX 3060 Ti FTW3 Ultra"},
 {0x2489, 0x4667, "EVGA GeForce RTX 3060 Ti FTW3 Ultra LHR"},

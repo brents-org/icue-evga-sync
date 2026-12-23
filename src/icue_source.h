@@ -10,8 +10,6 @@
 struct CorsairSessionStateChanged;
 struct CorsairEvent;
 
-// Read-only iCUE SDK v4 client: it never requests control, it only asks iCUE
-// what color each Corsair LED is currently showing.
 namespace icue {
 
 class Source {
@@ -22,10 +20,8 @@ public:
     void Disconnect();
 
     bool Connected() const;
-    // Main-thread housekeeping; call once per loop iteration.
     void Pump();
     int State() const { return state_.load(); }
-    // True once after connecting and after any device (dis)connection.
     bool TakeTopologyChanged() { return topologyChanged_.exchange(false); }
 
     bool ListDevices(std::vector<mapping::Device>& out, std::string& err) const;
@@ -47,4 +43,4 @@ private:
 const char* StateName(int state);
 const char* ErrorName(int error);
 
-}  // namespace icue
+}

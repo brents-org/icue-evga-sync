@@ -8,19 +8,13 @@
 #include "config.h"
 #include "icue_source.h"
 
-// Copies iCUE's live colors onto the card's zones. Owns the card only while
-// iCUE is reachable; otherwise the card runs its own (flash-saved) lighting.
 class SyncEngine {
 public:
     SyncEngine(const Card& card, icue::Source& source, std::wstring configPath);
 
-    // Snapshots the card's current lighting so it can be handed back later.
     bool Start(std::string& err);
-    // One iteration; returns milliseconds until it wants to run again.
     unsigned Tick();
-    // The card lost power (sleep, hibernate) and forgot the unlock + modes.
     void OnResume();
-    // Final hand-back on exit or logoff. Safe to call twice.
     void Shutdown();
 
 private:
@@ -31,8 +25,8 @@ private:
         std::vector<evga::Rgb> colors;
     };
     struct ZoneBinding {
-        bool active = false;  // config wants this zone driven
-        int slot = -1;        // index into slots_, -1 = unbound
+        bool active = false;
+        int slot = -1;
         std::vector<int> leds;
     };
 
@@ -54,9 +48,9 @@ private:
 
     std::vector<DeviceSlot> slots_;
     ZoneBinding zones_[evga::kZoneCount];
-    bool needResolve_ = true;     // re-resolve on the next tick, refetching LED ids
-    bool retryResolve_ = false;   // re-resolve at nextResolveMs_
-    bool refetchLeds_ = false;    // and refetch LED ids then, too
+    bool needResolve_ = true;
+    bool retryResolve_ = false;
+    bool refetchLeds_ = false;
     uint64_t nextResolveMs_ = 0;
     uint64_t nextConfigCheckMs_ = 0;
     uint64_t lastTickMs_ = 0;

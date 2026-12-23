@@ -1,13 +1,5 @@
 name: release
 
-# Builds icue-evga-sync-setup-<version>.exe for a vYEAR.MINOR.PATCH tag (CalVer)
-# and publishes it,
-# with a SHA256SUMS.txt, as that tag's GitHub Release.
-#
-# This repository is a published snapshot. Tags arrive from the maintainer's
-# release pipeline once a release is approved there; workflow_dispatch rebuilds
-# an existing tag (it replaces that release's assets, never its notes).
-
 on:
   push:
     tags: ['v*.*.*']
@@ -31,16 +23,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write   # creates the release
+      contents: write
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
 
-      # Read through env, never interpolated into the script.
       - name: Version from the tag
         id: version
         shell: pwsh
@@ -51,19 +42,23 @@ jobs:
             throw "Refusing to build: '$env:TAG' is not vYEAR.MINOR.PATCH"
           }
 
-      # CMake fetches the iCUE SDK zip (pinned by SHA-256 in CMakeLists.txt).
       - name: Build, test and package (MSVC x64)
-        shell: cmd
+        shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
-          if not defined VSDIR (echo ::error::No Visual Studio with the x64 C++ tools found& exit /b 1)
-          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DICUE_EVGA_SYNC_VERSION=%VERSION% || exit /b 1
-          cmake --build build || exit /b 1
-          ctest --test-dir build --output-on-failure || exit /b 1
-          copy /y build\icue-evga-sync-setup.exe "icue-evga-sync-setup-%VERSION%.exe" || exit /b 1
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "No Visual Studio with the x64 C++ tools found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+          cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DICUE_EVGA_SYNC_VERSION=$env:VERSION"
+          if ($LASTEXITCODE) { throw "cmake configure failed" }
+          cmake --build build
+          if ($LASTEXITCODE) { throw "The build failed" }
+          ctest --test-dir build --output-on-failure
+          if ($LASTEXITCODE) { throw "Tests failed" }
+          Copy-Item build\icue-evga-sync-setup.exe "icue-evga-sync-setup-$env:VERSION.exe" -ErrorAction Stop
 
       - name: Publish the release
         shell: pwsh

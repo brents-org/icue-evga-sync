@@ -29,7 +29,6 @@ const TypeEntry kTypes[] = {
     {kGameController, "gamecontroller"},
 };
 
-// Case-mounted devices first: they are what a GPU sits next to.
 const unsigned kDefaultPriority[] = {
     kCooler, kFanLedController, kLedController, kMemoryModule, kMotherboard,
     kKeyboard, kMousemat, kHeadsetStand, kMouse, kHeadset, kTouchbar, kGameController,
@@ -61,7 +60,7 @@ int FirstOfType(const std::vector<Device>& devices, unsigned type) {
     return -1;
 }
 
-}  // namespace
+}
 
 const char* TypeName(unsigned type) {
     for (const auto& t : kTypes)
@@ -116,7 +115,6 @@ bool ParseLedSpec(const std::string& spec, int ledCount, int zoneOrdinal, int zo
             err = "bad zone ordinal";
             return false;
         }
-        // Equal contiguous segments; with fewer LEDs than zones, zones share LEDs.
         int begin = zoneOrdinal * ledCount / zoneTotal;
         int end = (zoneOrdinal + 1) * ledCount / zoneTotal;
         if (end <= begin) end = begin + 1;
@@ -165,4 +163,4 @@ evga::Rgb Blend(const std::vector<evga::Rgb>& colors, const std::vector<int>& in
     return {ch(r), ch(g), ch(b)};
 }
 
-}  // namespace mapping
+}

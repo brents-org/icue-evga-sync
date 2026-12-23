@@ -1,6 +1,3 @@
-// Unit tests for the hardware-free core: EVGA v3 packet layout and the
-// iCUE-to-zone mapping. Run with `ctest` from the build directory.
-
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -34,7 +31,6 @@ std::vector<int> Leds(const std::string& spec, int count, int ordinal = 0, int t
 }
 
 void Packets() {
-    // Byte-for-byte what Precision X1 / OpenRGB send.
     CHECK(Bytes(evga::UnlockPacket(), {0x04, 0xC6, 0xEB, 0xEA, 0x15}));
 
     uint8_t modes[evga::kZoneCount] = {evga::kModeStatic, evga::kModeStatic, 3, evga::kModeOff};
@@ -60,7 +56,6 @@ void Parsing() {
     uint8_t major = 0, minor = 0;
     CHECK(evga::ParseFirmware(fw, sizeof fw, major, minor) && major == 2 && minor == 0x11);
 
-    // A static read round-trips into the packet that restores it.
     const uint8_t st[5] = {0x04, 0xFF, 0x10, 0x20, 0x30};
     evga::StaticZone s;
     CHECK(evga::ParseStatic(st, sizeof st, s));
@@ -70,9 +65,9 @@ void Parsing() {
 void SupportedCards() {
     const auto* ftw3 = evga::FindSupportedCard(0x10DE, 0x2208, 0x3842, 0x3967);
     CHECK(ftw3 && std::strstr(ftw3->name, "3080 Ti FTW3 Ultra"));
-    CHECK(!evga::FindSupportedCard(0x10DE, 0x2208, 0x10DE, 0x3967));  // NVIDIA Founders Edition subvendor
-    CHECK(!evga::FindSupportedCard(0x1002, 0x2208, 0x3842, 0x3967));  // not NVIDIA
-    CHECK(!evga::FindSupportedCard(0x10DE, 0x2208, 0x3842, 0xFFFF));  // unknown EVGA board
+    CHECK(!evga::FindSupportedCard(0x10DE, 0x2208, 0x10DE, 0x3967));
+    CHECK(!evga::FindSupportedCard(0x1002, 0x2208, 0x3842, 0x3967));
+    CHECK(!evga::FindSupportedCard(0x10DE, 0x2208, 0x3842, 0xFFFF));
 }
 
 void LedSpecs() {
@@ -81,17 +76,15 @@ void LedSpecs() {
     CHECK((Leds(" 0-2, 5 ", 8) == std::vector<int>{0, 1, 2, 5}));
     CHECK((Leds("3,1-3", 8) == std::vector<int>{1, 2, 3}));
     CHECK((Leds("7", 8) == std::vector<int>{7}));
-    CHECK((Leds("8", 8) == std::vector<int>{-1}));    // out of range
-    CHECK((Leds("3-1", 8) == std::vector<int>{-1}));  // reversed
+    CHECK((Leds("8", 8) == std::vector<int>{-1}));
+    CHECK((Leds("3-1", 8) == std::vector<int>{-1}));
     CHECK((Leds("a-b", 8) == std::vector<int>{-1}));
     CHECK((Leds("1,,2", 8) == std::vector<int>{-1}));
     CHECK((Leds("all", 0) == std::vector<int>{-1}));
 
-    // auto: even contiguous segments covering every LED exactly once.
     CHECK((Leds("auto", 8, 0, 3) == std::vector<int>{0, 1}));
     CHECK((Leds("auto", 8, 1, 3) == std::vector<int>{2, 3, 4}));
     CHECK((Leds("AUTO", 8, 2, 3) == std::vector<int>{5, 6, 7}));
-    // Fewer LEDs than zones: zones share rather than go dark.
     CHECK((Leds("auto", 1, 2, 3) == std::vector<int>{0}));
     CHECK((Leds("auto", 2, 1, 4) == std::vector<int>{0}));
     CHECK((Leds("auto", 2, 3, 4) == std::vector<int>{1}));
@@ -100,11 +93,11 @@ void LedSpecs() {
 void Devices() {
     std::vector<mapping::Device> devs = {
         {"k", "K70 RGB PRO", mapping::kKeyboard, 120},
-        {"h", "Commander CORE", mapping::kCooler, 0},  // no LEDs: never a source
+        {"h", "Commander CORE", mapping::kCooler, 0},
         {"r", "VENGEANCE RGB PRO", mapping::kMemoryModule, 10},
         {"f", "LL120 RGB Fan", mapping::kFanLedController, 64},
     };
-    CHECK(mapping::PickDevice(devs, "") == 3);  // fan hub outranks RAM and keyboard
+    CHECK(mapping::PickDevice(devs, "") == 3);
     CHECK(mapping::PickDevice(devs, "type:memory") == 2);
     CHECK(mapping::PickDevice(devs, "TYPE:Keyboard") == 0);
     CHECK(mapping::PickDevice(devs, "type:cooler") == -1);
@@ -123,13 +116,12 @@ void Devices() {
 void Blending() {
     std::vector<evga::Rgb> c = {{255, 0, 0}, {0, 0, 255}, {10, 20, 30}};
     CHECK((mapping::Blend(c, {2}) == evga::Rgb{10, 20, 30}));
-    // RMS: red + blue gives a bright purple, not the (128,0,128) a plain mean would.
     CHECK((mapping::Blend(c, {0, 1}) == evga::Rgb{180, 0, 180}));
     CHECK((mapping::Blend(c, {}) == evga::Rgb{0, 0, 0}));
     CHECK((mapping::Blend(c, {2, 99, -1}) == evga::Rgb{10, 20, 30}));
 }
 
-}  // namespace
+}
 
 int main() {
     Packets();

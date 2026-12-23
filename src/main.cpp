@@ -1,9 +1,3 @@
-// icue-evga-sync: iCUE renders, the EVGA card follows.
-//
-// Built twice from this file: icue-evga-sync.exe (windows subsystem, the
-// background daemon the logon task starts) and icue-evga-syncctl.exe (console
-// subsystem, for --list/--probe/--install and foreground debugging).
-
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -47,7 +41,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_QUERYENDSESSION:
             return TRUE;
         case WM_ENDSESSION:
-            // The process may be torn down as soon as this returns.
             if (wp && g_engine) g_engine->Shutdown();
             return 0;
     }
@@ -59,8 +52,6 @@ BOOL WINAPI ConsoleHandler(DWORD) {
     return TRUE;
 }
 
-// A hidden top-level window: message-only windows never see the
-// power and end-session broadcasts this needs.
 HWND CreateMessageWindow() {
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
@@ -98,7 +89,6 @@ bool WaitForIcue(icue::Source& source, unsigned timeoutMs) {
     return source.Connected();
 }
 
-// EcoQoS: a background daemon has no business on a P-core at full clocks.
 void RequestEfficiencyMode() {
     PROCESS_POWER_THROTTLING_STATE state{};
     state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
@@ -215,15 +205,12 @@ int Probe() {
     return 0;
 }
 
-// --install/--uninstall from the windowless build (Apps & features runs
-// `icue-evga-sync.exe --uninstall`) report in a dialog unless --quiet.
 int WithDialog(bool console, bool quiet, int (*fn)()) {
     if (console || quiet) return fn();
     std::string report;
     LogSetSink(&report);
     int rc = fn();
     LogSetSink(nullptr);
-    // Empty when the work was handed to another process, which reports itself.
     if (!report.empty())
         MessageBoxW(nullptr, Widen(report).c_str(), L"icue-evga-sync",
                     rc == 0 ? MB_OK | MB_ICONINFORMATION : MB_OK | MB_ICONERROR);
@@ -235,7 +222,6 @@ int Main(const std::vector<std::wstring>& args, bool console) {
     bool quiet = false;
     for (size_t i = 2; i < args.size(); ++i) quiet |= args[i] == L"--quiet";
     bool daemon = cmd == L"run";
-    // Only the daemon writes the log file; one-shot commands just print.
     LogInit(daemon ? DataDir() + L"\\icue-evga-sync.log" : std::wstring(), console);
 
     if (daemon) return RunDaemon();
@@ -260,7 +246,7 @@ std::vector<std::wstring> Args(int argc, wchar_t** argv) {
     return std::vector<std::wstring>(argv, argv + argc);
 }
 
-}  // namespace
+}
 
 #ifdef ICUE_EVGA_CONSOLE
 int wmain(int argc, wchar_t** argv) {
